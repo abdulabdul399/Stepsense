@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StepSense 3D Smart Shoe</title>
+<meta name="claude:search" content="An interactive 3D model of the StepSense smart navigation shoe. Drag to rotate, zoom, switch on X-ray and exploded views, and tap the numbered parts: ultrasonic sensor, microcontroller, vibration motor, battery, piezoelectric elements and wires. Similar to a product viewer.">
+<style>
+:root{--bg1:#e8f0fb;--bg2:#c9dcf3;--panel:rgba(255,255,255,.86);--tx:#0f172a;--mu:#475569;--ac:#0e7490;--bd:#d3deec;--on:#0b3b66;--ontx:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#0e2342;--bg2:#050d1c;--panel:rgba(14,30,56,.86);--tx:#e6eefb;--mu:#a5b8d6;--ac:#22d3ee;--bd:#27446f;--on:#22d3ee;--ontx:#06223a}}
+:root[data-theme="dark"]{--bg1:#0e2342;--bg2:#050d1c;--panel:rgba(14,30,56,.86);--tx:#e6eefb;--mu:#a5b8d6;--ac:#22d3ee;--bd:#27446f;--on:#22d3ee;--ontx:#06223a}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 35%,var(--bg1),var(--bg2));color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;touch-action:none}
+#stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%}
+header{position:fixed;left:16px;top:calc(env(safe-area-inset-top,0px) + 12px);pointer-events:none}
+header b{font-size:20px;letter-spacing:.2px}header span{display:block;color:var(--mu);font-size:12px}
+#marks div{position:fixed;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--on);color:var(--ontx);font-weight:700;font-size:13px;display:grid;place-items:center;cursor:pointer;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);transition:opacity .2s}
+#marks div.sel{background:#f59e0b;color:#111}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 12px);display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+#ui>*{pointer-events:auto}
+#card{background:var(--panel);backdrop-filter:blur(10px);border:1px solid var(--bd);border-radius:14px;padding:10px 14px;width:min(560px,100%);min-height:62px}
+#card h3{margin:0 0 2px;font-size:15px}#card p{margin:0;color:var(--mu)}
+.tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;background:#e0e7ff;color:#3730a3;vertical-align:middle}
+.tag.d{background:#d1fae5;color:#065f46}
+.row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+button{font:inherit;font-size:13px;color:var(--tx);background:var(--panel);border:1px solid var(--bd);border-radius:99px;padding:6px 12px;cursor:pointer;backdrop-filter:blur(10px)}
+button[aria-pressed="true"],button.sel{background:var(--on);color:var(--ontx);border-color:var(--on)}
+.hint{font-size:11px;color:var(--mu)}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<header><b>StepSense</b><span>Smart navigation footwear · 3D model</span></header>
+<div id="marks"></div>
+<section id="ui">
+  <div id="card"><h3>Explore the shoe</h3><p>Tap a numbered part or a button below to see what it does.</p></div>
+  <div class="row" id="chips"></div>
+  <div class="row" id="tools">
+    <button id="bRot" aria-pressed="true">Auto-rotate</button>
+    <button id="bXr" aria-pressed="true">X-ray</button>
+    <button id="bEx" aria-pressed="false">Exploded</button>
+    <button id="bRs">Reset view</button>
+  </div>
+  <div class="hint">Drag to rotate · pinch or scroll to zoom</div>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var T=THREE,$=function(s){return document.querySelector(s)};
+var sm=function(a,b,x){x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+var W=function(u){return .52*Math.pow(Math.sin(Math.PI*Math.min(.9995,Math.max(.0005,u))),.42)*(1-.1*u)};
+var H=function(u){var h=.3+.95*sm(.18,.7,u);if(u>.64&&u<.95)h*=1-.3*Math.sin(Math.PI*(u-.64)/.31);return h};
+var X=function(u){return 1.7-3.4*u},B=.18;
+var SP=function(u,a,o){o=o||0;return new T.Vector3(X(u),B+H(u)*Math.pow(Math.sin(a),.7)+o,W(u)*Math.cos(a)*(1+o*1.2))};
+
+var stage=$('#stage'),R=new T.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));stage.appendChild(R.domElement);
+var S=new T.Scene(),C=new T.PerspectiveCamera(35,1,.1,100);
+S.add(new T.HemisphereLight(0xffffff,0x6f88ad,.95));
+var k=new T.DirectionalLight(0xffffff,1.15);k.position.set(4,6,5);S.add(k);
+var rim=new T.DirectionalLight(0x7dd3fc,.8);rim.position.set(-5,3,-4);S.add(rim);
+
+var mats={};
+function reg(id,m){(mats[id]=mats[id]||[]).push(m);return m}
+function std(c,r,m){return new T.MeshStandardMaterial({color:c,roughness:r==null?.5:r,metalness:m||0})}
+
+var shoe=new T.Group();S.add(shoe);
+var upperG=new T.Group(),inner=new T.Group();shoe.add(upperG,inner);
+
+/* platform + soft shadow */
+var plat=new T.Mesh(new T.CylinderGeometry(2.7,2.8,.06,64),std(0x0b2a4a,.35,.3));plat.position.y=-.1;S.add(plat);
+var ring=new T.Mesh(new T.TorusGeometry(2.72,.025,8,96),new T.MeshBasicMaterial({color:0x22d3ee}));ring.rotation.x=Math.PI/2;ring.position.y=-.07;S.add(ring);
+var cv=document.createElement('canvas');cv.width=cv.height=128;var cx=cv.getContext('2d'),gr=cx.createRadialGradient(64,64,4,64,64,62);
+gr.addColorStop(0,'rgba(0,0,0,.55)');gr.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=gr;cx.fillRect(0,0,128,128);
+var sh=new T.Mesh(new T.PlaneGeometry(4.6,2.4),new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),transparent:true,depthWrite:false}));
+sh.rotation.x=-Math.PI/2;sh.position.y=-.065;S.add(sh);
+
+/* sole */
+function outline(off){var s=new T.Shape(),n=60,i,u;
+  for(i=0;i<=n;i++){u=i/n;var w=W(u)+off;i?s.lineTo(X(u),w):s.moveTo(X(u),w)}
+  for(i=n;i>=0;i--){u=i/n;s.lineTo(X(u),-(W(u)+off))}return s}
+function slab(off,d,mat,y){var g=new T.ExtrudeGeometry(outline(off),{depth:d,bevelEnabled:true,bevelSize:.02,bevelThickness:.02,bevelSegments:2,curveSegments:1});
+  g.rotateX(-Math.PI/2);var m=new T.Mesh(g,mat);m.position.y=y;return m}
+shoe.add(slab(.07,.04,std(0x0b2a4a,.8),0));
+var midMat=new T.MeshPhysicalMaterial({color:0xf8fafc,roughness:.25,transparent:true,opacity:.5,clearcoat:1,depthWrite:false});
+shoe.add(slab(.07,.1,midMat,.06));
+
+/* upper */
+var nu=70,nv=28,pos=[],idx=[],i,j;
+for(i=0;i<=nu;i++)for(j=0;j<=nv;j++){var p=SP(i/nu,Math.PI*j/nv);pos.push(p.x,p.y,p.z)}
+for(i=0;i<nu;i++)for(j=0;j<nv;j++){var a=i*(nv+1)+j,b=a+nv+1;idx.push(a,b,a+1,b,b+1,a+1)}
+var ug=new T.BufferGeometry();ug.setAttribute('position',new T.Float32BufferAttribute(pos,3));ug.setIndex(idx);ug.computeVertexNormals();
+var upMat=new T.MeshPhysicalMaterial({color:0x0b3b66,roughness:.4,clearcoat:.7,clearcoatRoughness:.3,side:T.DoubleSide});
+upperG.add(new T.Mesh(ug,upMat));
+function tube(pts,r,mat){return new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),48,r,8),mat)}
+var laceM=std(0xf1f5f9,.6),stripeM=std(0xf59e0b,.4);
+[.3,.37,.44,.51,.58].forEach(function(u){var pts=[];for(var q=0;q<=12;q++)pts.push(SP(u,Math.PI*(.2+.6*q/12),.02));upperG.add(tube(pts,.022,laceM))});
+[1,-1].forEach(function(sd){var pts=[];for(var q=0;q<=20;q++){var u=.12+.7*q/20,pt=SP(u,Math.PI*.3,.015);pt.z*=sd;pts.push(pt)}upperG.add(tube(pts,.03,stripeM))});
+
+/* components */
+var sMat=reg('sensor',std(0x1d4ed8,.4)),eMat=reg('sensor',std(0xcbd5e1,.25,.9));
+var sensor=new T.Group();sensor.position.set(1.72,.52,0);
+sensor.add(new T.Mesh(new T.BoxGeometry(.1,.3,.56),sMat));
+[-.15,.15].forEach(function(z){var e=new T.Mesh(new T.CylinderGeometry(.11,.11,.08,28),eMat);e.rotation.z=Math.PI/2;e.position.set(.07,0,z);sensor.add(e)});
+inner.add(sensor);
+var pulses=[0,1,2].map(function(n){var m=new T.Mesh(new T.RingGeometry(.9,1,40),new T.MeshBasicMaterial({color:0x22d3ee,transparent:true,side:T.DoubleSide,depthWrite:false}));m.rotation.y=Math.PI/2;S.add(m);shoe.add(m);return m});
+
+var mcu=new T.Group();mcu.position.set(.1,.2,0);
+mcu.add(new T.Mesh(new T.BoxGeometry(.55,.04,.34),reg('mcu',std(0x065f46,.5))));
+var chip=new T.Mesh(new T.BoxGeometry(.16,.05,.16),std(0x111827,.4));chip.position.y=.045;mcu.add(chip);inner.add(mcu);
+
+var motor=new T.Group();motor.position.set(.45,.3,-.3);
+var mc=new T.Mesh(new T.CylinderGeometry(.09,.09,.26,24),reg('motor',std(0x94a3b8,.3,.8)));mc.rotation.x=Math.PI/2;motor.add(mc);
+var wt=new T.Mesh(new T.BoxGeometry(.08,.07,.07),std(0xf59e0b,.4));wt.position.set(.12,0,.16);motor.add(wt);inner.add(motor);
+var bat=new T.Mesh(new T.BoxGeometry(.62,.15,.3),reg('battery',std(0x16a34a,.4)));bat.position.set(-.95,.27,.2);inner.add(bat);
+var bl=new T.Mesh(new T.BoxGeometry(.3,.02,.14),std(0xf8fafc,.5));bl.position.set(-.95,.355,.2);inner.add(bl);
+
+var pzM=reg('piezo',std(0xf59e0b,.25,.7));
+[[-1.15,.1,0],[.75,.1,.22],[.75,.1,-.22]].forEach(function(p){var d=new T.Mesh(new T.CylinderGeometry(.17,.17,.035,32),pzM);d.position.set(p[0],p[1],p[2]);shoe.add(d);
+  var r=new T.Mesh(new T.TorusGeometry(.17,.012,8,32),std(0xfde68a,.3,.8));r.rotation.x=Math.PI/2;r.position.set(p[0],p[1]+.018,p[2]);shoe.add(r)});
+
+var wires=[];
+function wire(pts,col){var m=reg('wires',std(col,.4)),c=new T.CatmullRomCurve3(pts.map(function(p){return new T.Vector3(p[0],p[1],p[2])}));
+  inner.add(new T.Mesh(new T.TubeGeometry(c,40,.014,6),m));
+  for(var q=0;q<2;q++){var d=new T.Mesh(new T.SphereGeometry(.035,10,10),new T.MeshBasicMaterial({color:0xfef08a}));inner.add(d);wires.push({c:c,d:d,o:q*.5})}}
+wire([[1.66,.5,.05],[1.35,.32,.05],[.7,.24,.05],[.37,.22,.05]],0xef4444);
+wire([[.1,.22,-.15],[.2,.24,-.3],[.4,.27,-.3]],0xfacc15);
+wire([[-.15,.22,.05],[-.5,.24,.18],[-.65,.25,.2]],0x111827);
+wire([[.75,.12,.22],[.2,.2,.3],[-.5,.22,.35],[-.7,.26,.3]],0xf97316);
+wire([[-1.15,.12,0],[-1.25,.22,.1],[-1.2,.26,.2],[-1.25,.27,.2]],0xf97316);
+
+/* info + UI */
+var INFO={sensor:['Ultrasonic sensor','Detects nearby obstacles in front of the shoe.','Proposed',[1.82,.5,0]],
+mcu:['Microcontroller','Processes sensor readings and chooses the alert to give.','',[.1,.3,0]],
+motor:['Vibration motor','Gives silent alerts through the sole.','Designed',[.45,.4,-.3]],
+battery:['Rechargeable battery','Powers the system for portable daily use.','Designed',[-.95,.4,.2]],
+piezo:['Piezoelectric elements','Convert walking pressure into electrical energy.','Proposed',[.75,.12,.22]],
+wires:['Connecting wires','Connect the electronic components.','',[.8,.3,.06]]};
+var order=['sensor','mcu','motor','battery','piezo','wires'],sel=null,marks={},chips={};
+order.forEach(function(id,n){
+  var m=document.createElement('div');m.textContent=n+1;m.onpointerdown=function(e){e.stopPropagation()};m.onclick=function(){pick(id)};$('#marks').appendChild(m);marks[id]=m;
+  var b=document.createElement('button');b.textContent=(n+1)+' · '+INFO[id][0];b.onclick=function(){pick(id)};$('#chips').appendChild(b);chips[id]=b});
+function pick(id){sel=sel===id?null:id;
+  order.forEach(function(k){marks[k].classList.toggle('sel',k===sel);chips[k].classList.toggle('sel',k===sel)});
+  var c=$('#card');
+  if(!sel){c.innerHTML='<h3>Explore the shoe</h3><p>Tap a numbered part or a button below to see what it does.</p>';return}
+  var d=INFO[sel];c.innerHTML='<h3>'+d[0]+(d[2]?'<span class="tag'+(d[2]==='Designed'?' d':'')+'">'+d[2]+'</span>':'')+'</h3><p>'+d[1]+'</p>'}
+
+var xray=true,expl=false,auto=true,ex=0,xr=1;
+function tog(id,f){var b=$(id);b.onclick=function(){var v=f();b.setAttribute('aria-pressed',v)}}
+tog('#bRot',function(){return auto=!auto});tog('#bXr',function(){return xray=!xray});tog('#bEx',function(){return expl=!expl});
+
+/* orbit */
+var az=-.65,el=.32,dist=7.4,D0=7.4,tgt=new T.Vector3(0,.5,0),drag=false,pts={},pd=0;
+$('#bRs').onclick=function(){az=-.65;el=.32;dist=D0};
+stage.onpointerdown=function(e){stage.setPointerCapture(e.pointerId);pts[e.pointerId]=[e.clientX,e.clientY];drag=true};
+stage.onpointerup=stage.onpointercancel=function(e){delete pts[e.pointerId];pd=0;drag=Object.keys(pts).length>0};
+stage.onpointermove=function(e){var p=pts[e.pointerId];if(!p)return;var ks=Object.keys(pts);
+  if(ks.length===2){pts[e.pointerId]=[e.clientX,e.clientY];var a=pts[ks[0]],b=pts[ks[1]],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)dist=Math.min(14,Math.max(3.5,dist*pd/d));pd=d;return}
+  az-=(e.clientX-p[0])*.008;el=Math.min(1.35,Math.max(-.15,el+(e.clientY-p[1])*.006));pts[e.pointerId]=[e.clientX,e.clientY]};
+stage.onwheel=function(e){e.preventDefault();dist=Math.min(14,Math.max(3.5,dist*(1+e.deltaY*.001)))};
+
+function size(){var w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix();D0=w/h<.9?11:7.4;if(dist>D0*1.9||!size.done){dist=D0;size.done=1}}
+new ResizeObserver(size).observe(stage);size();
+
+var v=new T.Vector3();
+function loop(ms){var t=ms/1000;requestAnimationFrame(loop);
+  if(auto&&!drag)az+=.004;
+  ex+=((expl?1:0)-ex)*.08;xr+=((xray?1:0)-xr)*.12;
+  upperG.position.y=ex*1.3;
+  upMat.transparent=xr>.02;upMat.opacity=1-.72*xr;upMat.depthWrite=xr<.5;
+  C.position.set(tgt.x+dist*Math.cos(el)*Math.sin(az),tgt.y+dist*Math.sin(el),tgt.z+dist*Math.cos(el)*Math.cos(az));C.lookAt(tgt);
+  pulses.forEach(function(m,n){var q=(t*.5+n/3)%1;m.position.set(1.95+q*1.5,.52,0);m.scale.setScalar(.15+q*1.2);m.material.opacity=(1-q)*.55});
+  wires.forEach(function(w){w.d.position.copy(w.c.getPoint((t*.35+w.o)%1))});
+  var j=(sel==='motor'?.012:.003);motor.position.set(.45+Math.sin(t*90)*j,.3+Math.cos(t*80)*j,-.3);
+  var pulse=.35+.35*Math.sin(t*5);
+  for(var id in mats)mats[id].forEach(function(m){m.emissive=m.emissive||new T.Color();m.emissive.setHex(id===sel?0x22d3ee:0x000000);m.emissiveIntensity=id===sel?pulse:0});
+  order.forEach(function(id){var p=INFO[id][3];v.set(p[0],p[1]+(id==='mcu'||id==='motor'||id==='battery'?0:0)+ex*0,p[2]).applyMatrix4(shoe.matrixWorld).project(C);
+    marks[id].style.transform='translate('+((v.x+1)/2*innerWidth)+'px,'+((1-v.y)/2*innerHeight)+'px)'});
+  R.render(S,C)}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
